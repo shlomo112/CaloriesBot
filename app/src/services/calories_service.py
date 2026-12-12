@@ -1,9 +1,22 @@
+import logging
+
+from .conversation_service import ConversationService
 from .llm_service import LLMService
+
+logger = logging.getLogger(__name__)
+
+FALLBACK_REPLY = (
+    "Sorry, something went wrong on my side. Please try again in a moment.\n"
+    "סליחה, משהו השתבש. נסה שוב בעוד רגע."
+)
 
 
 class CaloriesService:
-    def __init__(self, llm_service: LLMService) -> None:
+    def __init__(self, llm_service: LLMService,
+                 conversation_service: ConversationService) -> None:
+
         self.llm = llm_service
+        self.conversation = conversation_service
 
     async def process(self, phone: str, text: str):
         system_prompt = """
@@ -25,6 +38,15 @@ class CaloriesService:
         no bold, no bullet symbols — because replies are sent via WhatsApp.
         """
 
-        response = await self.llm.ask(system_prompt=system_prompt, user_prompt=text)
+        try:
+            response = await self.llm.ask(system_prompt=system_prompt,
+                                          user_prompt=text)
+        except Exception:
+            logger.exception("LLM call failed")
+            return FALLBACK_REPLY
+
+        if not response or not response.strip():
+            logger.warning("LLM returned an empty response")
+            return FALLBACK_REPLY
 
         return response

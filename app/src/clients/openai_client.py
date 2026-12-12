@@ -1,26 +1,20 @@
-from openai import APIStatusError, AsyncOpenAI
+from openai import AsyncOpenAI
 
 
 class OpenAIClient:
-    def __init__(self, api_key) -> None:
+    def __init__(self, api_key: str, model: str = "gpt-5-mini") -> None:
+        self.client = AsyncOpenAI(api_key=api_key, timeout=60.0, max_retries=2)
+        self.model = model
 
-        self.client = AsyncOpenAI(api_key=api_key)
+    async def close(self) -> None:
+        await self.client.close()
 
-    async def chat(self, system_prompt, user_prompt):
-        try:
-            response = await self.client.responses.create(
-                model="gpt-5-mini",
-                input=[
-                    {"role": "system",
-                     "content": system_prompt
-                     },
-
-                    {"role": "user",
-                     "content": user_prompt
-                     }
-                ]
-            )
-            return response.output_text
-
-        except APIStatusError as exc:
-            raise exc
+    async def chat(self, system_prompt: str, user_prompt: str) -> str:
+        response = await self.client.responses.create(
+            model=self.model,
+            input=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ]
+        )
+        return response.output_text
